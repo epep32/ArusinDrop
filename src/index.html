@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Arusin Drop</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="34" height="34">
+        <rect x="2" y="2" width="44" height="44" rx="11" fill="#0f766e"/>
+        <path d="M24 10v17m0 0-7-7m7 7 7-7" stroke="#e8ecef" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M12 34h24" stroke="#35c4b5" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="head-text">
+      <h1>Arusin Drop</h1>
+      <p class="sub">kirim file antar perangkat di wifi yang sama. tanpa kabel, tanpa internet.</p>
+    </div>
+    <div class="me">
+      <label for="my-name">nama perangkat ini</label>
+      <div class="row">
+        <input id="my-name" type="text" maxlength="48" />
+        <button id="save-name" class="btn ghost">simpan</button>
+      </div>
+      <p id="my-info" class="muted small">nyambung ke jaringan lokal...</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. pilih file</h2>
+      <div id="drop-zone">
+        <p class="drop-title">seret file ke sini</p>
+        <p class="muted small">atau tempel path file-nya di bawah ini</p>
+        <p id="chosen-file" class="chosen">belum ada file dipilih</p>
+      </div>
+      <div class="row">
+        <input id="file-path" type="text" placeholder="path file, contoh: C:\Users\kamu\Downloads\foto.jpg" />
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. kirim ke perangkat</h2>
+      <p class="muted small">perangkat yang membuka Arusin Drop di jaringan yang sama muncul sendiri di sini.</p>
+      <ul id="peer-list" class="list"></ul>
+      <p id="peer-empty" class="muted">belum ada perangkat lain yang kelihatan. pastikan dua-duanya di wifi yang sama dan Arusin Drop-nya dibuka.</p>
+      <details>
+        <summary>nggak muncul? kirim manual pakai IP</summary>
+        <div class="row manual">
+          <input id="manual-ip" type="text" placeholder="IP tujuan, contoh 192.168.1.5" />
+          <input id="manual-port" type="number" value="47832" min="1" max="65535" class="port" />
+          <button id="send-manual" class="btn">kirim</button>
+        </div>
+        <p class="muted small">IP perangkat tujuan kelihatan di aplikasi Arusin Drop dia, di pojok kanan atas.</p>
+      </details>
+    </section>
+
+    <section class="card" id="offer-card" hidden>
+      <h2>ada file masuk</h2>
+      <div id="offer-list"></div>
+    </section>
+
+    <section class="card">
+      <h2>aktivitas</h2>
+      <div id="activity"></div>
+      <p id="activity-empty" class="muted">belum ada kirim/terima file.</p>
+      <div class="row">
+        <button id="open-folder" class="btn ghost">buka folder hasil terima</button>
+        <span id="download-dir" class="muted small"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>bluetooth sekitar</h2>
+      <p class="muted small">
+        jujur-jujuran: di v0.1 bluetooth cuma buat <strong>menemukan</strong> perangkat sekitar,
+        bukan buat kirim file. kirim file tetap lewat wifi/LAN di atas, dan Arusin Drop belum
+        mengiklankan diri lewat BLE. di windows daftarnya adalah perangkat bluetooth yang dikenal
+        windows (pernah dipasangkan), bukan hasil scan udara langsung.
+      </p>
+      <div class="row">
+        <button id="scan-bt" class="btn ghost">scan bluetooth</button>
+        <span id="bt-status" class="muted small"></span>
+      </div>
+      <ul id="bt-list" class="list"></ul>
+    </section>
+  </main>
+
+  <footer>
+    <p class="muted small">file masuk nggak pernah ditulis sebelum kamu klik terima. nama file dibersihkan otomatis, ukuran di atas 50 GiB ditolak.</p>
+  </footer>
+
+  <script src="main.js"></script>
+</body>
+</html>

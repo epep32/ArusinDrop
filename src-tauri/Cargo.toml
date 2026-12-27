@@ -1,0 +1,26 @@
+[package]
+name = "arusin-drop"
+version = "0.1.0"
+description = "Arusin Drop — kirim file antar perangkat di jaringan lokal (WiFi/LAN), kayak AirDrop tapi buat ekosistem Arus. Tauri v2 + Rust."
+authors = ["epep32"]
+edition = "2021"
+
+[lib]
+name = "arusin_drop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+arusin-core = { path = "../crates/arusin-core" }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

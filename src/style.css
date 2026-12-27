@@ -1,0 +1,144 @@
+:root {
+  --teal: #35c4b5;
+  --teal-dark: #0f766e;
+  --bg: #161a1e;
+  --panel: #20242a;
+  --text: #e8ecef;
+  --muted: #9aa3ab;
+  --border: #2c3138;
+  --danger: #e0655a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+header {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px 22px 6px;
+  flex-wrap: wrap;
+}
+
+h1 { font-size: 22px; margin: 0; letter-spacing: 0.2px; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+.sub { margin: 2px 0 0; color: var(--muted); }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.logo { padding-top: 2px; }
+.head-text { flex: 1 1 260px; }
+
+.me { min-width: 280px; }
+.me label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.me p { margin: 6px 0 0; }
+
+main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 14px 22px;
+}
+@media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+#offer-card { border-color: var(--teal-dark); }
+
+.row { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.row.manual input { flex: 1; }
+input.port { flex: 0 0 90px !important; }
+
+input[type="text"], input[type="number"] {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 9px 11px;
+  font-size: 14px;
+  flex: 1;
+  min-width: 0;
+}
+input:focus { outline: 2px solid var(--teal-dark); outline-offset: 0; border-color: var(--teal-dark); }
+
+.btn {
+  background: var(--teal-dark);
+  color: #ffffff;
+  border: 1px solid var(--teal-dark);
+  border-radius: 8px;
+  padding: 9px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover { background: #12877c; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.ghost { background: transparent; color: var(--teal); border-color: var(--teal-dark); }
+.btn.ghost:hover { background: rgba(53, 196, 181, 0.08); }
+.btn.reject { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn.reject:hover { background: rgba(224, 101, 90, 0.08); }
+
+#drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  padding: 22px 14px;
+  text-align: center;
+  transition: border-color 0.15s, background 0.15s;
+}
+#drop-zone.dragging { border-color: var(--teal); background: rgba(53, 196, 181, 0.07); }
+.drop-title { font-size: 17px; margin: 0; }
+#drop-zone p { margin: 4px 0; }
+.chosen { color: var(--teal); word-break: break-all; font-size: 14px; }
+
+.list { list-style: none; margin: 10px 0 0; padding: 0; }
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  border-top: 1px solid var(--border);
+}
+.list li:first-child { border-top: none; }
+.peer-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--teal); flex: none; }
+.peer-meta { flex: 1; min-width: 0; }
+.peer-name { font-weight: 600; word-break: break-word; }
+.peer-addr { color: var(--muted); font-size: 13px; }
+
+details { margin-top: 12px; }
+summary { cursor: pointer; color: var(--teal); font-size: 14px; }
+
+.offer {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 10px;
+}
+.offer .file { font-weight: 600; word-break: break-all; }
+
+.activity-item { padding: 10px 0; border-top: 1px solid var(--border); }
+.activity-item:first-child { border-top: none; }
+.activity-head { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.activity-head .file { word-break: break-all; }
+.bar {
+  height: 8px;
+  background: var(--bg);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+.bar > div { height: 100%; background: var(--teal); width: 0%; transition: width 0.15s; }
+.activity-item.error .bar > div { background: var(--danger); }
+.activity-detail { color: var(--muted); font-size: 13px; margin-top: 4px; word-break: break-all; }
+
+footer { padding: 0 22px 20px; }

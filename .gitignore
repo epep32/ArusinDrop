@@ -1,0 +1,8 @@
+node_modules/
+src-tauri/target/
+crates/arusin-core/target/
+src-tauri/gen/
+# Ikon biner dibuat scripts/make_icon.py (lokal + CI), nggak ikut repo.
+src-tauri/icons/icon.png
+src-tauri/icons/icon.ico
+*.part

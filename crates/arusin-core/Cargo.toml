@@ -1,0 +1,9 @@
+[package]
+name = "arusin-core"
+version = "0.1.0"
+description = "Inti protokol Arusin Drop: discovery UDP, transfer file TCP, sanitasi nama file. Tanpa dependensi GUI biar bisa dites sendiri."
+edition = "2021"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

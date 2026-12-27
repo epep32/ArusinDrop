@@ -1,0 +1,1 @@
+{"description":"Arusin Drop — kirim file antar perangkat di jaringan lokal (WiFi/LAN), bagian dari ekosistem Arus.","devDependencies":{"@tauri-apps/cli":"^2"},"name":"arusin-drop","private":true,"scripts":{"build":"tauri build","dev":"tauri dev","tauri":"tauri"},"version":"0.1.0"}
