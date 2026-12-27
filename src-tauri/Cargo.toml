@@ -17,6 +17,7 @@ tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 arusin-core = { path = "../crates/arusin-core" }
+base64 = "0.22"
 
 [profile.release]
 opt-level = "z"

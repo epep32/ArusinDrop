@@ -2,19 +2,22 @@
 
 Kirim file antar perangkat di jaringan lokal yang sama, kayak AirDrop tapi
 buat ekosistem Arus (ArusinOS · Arus Browser · KursorinAI · Arusin Drop).
+Windows, Linux/ArusinOS, dan HP Android.
 Tauri v2 + Rust, UI vanilla JS, ringan, tanpa internet, tanpa akun.
 
 ## Cara pakai
 
 1. Buka Arusin Drop di dua perangkat yang nyambung ke WiFi/LAN yang sama.
 2. Perangkat lain muncul sendiri di daftar (discovery otomatis).
-3. Seret file ke kotak "seret file ke sini" (atau tempel path-nya),
-   lalu klik **kirim ke sini** di perangkat tujuan.
+3. Di HP ketuk **pilih file dari perangkat**; di PC seret file ke kotak
+   "seret file ke sini" (atau tempel path-nya). Lalu klik/ketuk
+   **kirim ke sini** di perangkat tujuan.
 4. Di perangkat penerima muncul tawaran masuk. File **nggak ditulis
    apa-apa** sebelum dia klik **terima**. Kalau ditolak atau dibiarkan
    2 menit, kiriman batal.
 5. File yang diterima masuk ke folder `Downloads/ArusinDrop`
-   (Windows: `%USERPROFILE%\Downloads\ArusinDrop`). Nama yang bentrok
+   (Windows: `%USERPROFILE%\Downloads\ArusinDrop`; HP Android:
+   `Download/ArusinDrop`, kelihatan di aplikasi Files). Nama yang bentrok
    otomatis jadi `nama (1).ext`, dst. Progres kirim/terima kelihatan
    di bagian aktivitas.
 
@@ -54,7 +57,25 @@ mengiklankan diri lewat BLE**, jadi perangkat lain nggak akan nemu
   `Get-PnpDevice -Class Bluetooth`. Ini daftar perangkat bluetooth yang
   **dikenal Windows** (pernah dipasangkan/terpasang), bukan hasil scan
   udara langsung. Ditulis apa adanya di UI juga.
+- **Android**: daftar perangkat yang **pernah dipasangkan** ke HP itu
+  (butuh izin bluetooth di Android 12+; ditolak = daftar kosong).
+  Bukan scan udara langsung, sama kayak Windows.
 - **macOS**: scan bluetooth belum didukung di v0.1.
+
+## Versi HP (Android)
+
+APK universal semua arsitektur (aarch64, armv7, i686, x86_64) biar HP
+jadul bisa, Android 7.0 (API 24) ke atas, ditandatangani kunci debug
+buat instal langsung dari GitHub (bukan Play Store). Discovery UDP dan
+transfer TCP-nya kode Rust yang sama persis kayak desktop; aplikasi
+megang `WifiManager.MulticastLock` selama dibuka biar broadcast
+discovery nggak disaring driver WiFi HP. File pilihan dari picker HP
+disalin dulu ke folder singgah aplikasi sebelum dikirim, jadi butuh
+ruang kosong kira-kira sebesar file-nya. File masuk dipublikasikan ke
+`Download/ArusinDrop` lewat MediaStore (Android 10+, tanpa izin
+storage). Jaga aplikasi tetap terbuka selama kirim/terima; belum ada
+foreground service, jadi Android bisa membunuh prosesnya kalau aplikasi
+ditinggal lama di latar.
 
 ## Batas lain yang perlu diketahui
 
@@ -77,6 +98,9 @@ Butuh Rust, Node 20, dan (Linux) paket dev WebKitGTK:
 python3 scripts/make_icon.py   # ikon dibuat dari script, nggak ada di repo
 npm install
 npm run tauri build            # Windows: NSIS, Linux: .deb + AppImage
+npm run android:init           # bikin src-tauri/gen/android (sekali)
+python3 scripts/patch_android.py
+npm run android:build          # APK universal semua arsitektur
 ```
 
 Inti protokolnya ada di `crates/arusin-core` tanpa dependensi GUI, jadi

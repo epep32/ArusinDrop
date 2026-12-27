@@ -18,11 +18,13 @@
 
 use arusin_core::{
     default_device_name, default_download_dir, local_ip, new_device_id, parse_announce,
-    parse_bluetoothctl_devices, parse_windows_pnp_bluetooth, receive_file_over, send_file_to,
-    Announce, BluetoothDevice, DISCOVERY_PORT, TRANSFER_PORT,
+    parse_bluetoothctl_devices, parse_windows_pnp_bluetooth, receive_file_over, sanitize_file_name,
+    send_file_to, unique_path, Announce, BluetoothDevice, DISCOVERY_PORT, TRANSFER_PORT,
 };
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::Serialize;
 use std::collections::HashMap;
+use std::io::Write as _;
 use std::net::{IpAddr, TcpListener, UdpSocket};
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -43,6 +45,11 @@ struct Inner {
     peers: Mutex<HashMap<String, Peer>>,
     /// offer_id -> pengirim keputusan terima/tolak dari UI.
     pending: Mutex<HashMap<String, mpsc::Sender<bool>>>,
+    /// upload_id -> (path singgah, ukuran diharapkan, byte tertulis).
+    /// Buat file pilihan picker HP (input file WebView): JS ngirim
+    /// potongan base64, Rust nulis ke folder singgah, baru file itu
+    /// yang dikirim lewat TCP kayak file desktop biasa.
+    uploads: Mutex<HashMap<String, (PathBuf, u64, u64)>>,
     tcp_port: u16,
     udp_port: u16,
     download_dir: PathBuf,
@@ -116,7 +123,11 @@ fn get_info(state: State<AppState>) -> Info {
         ip: local_ip().map(|ip| ip.to_string()),
         tcp_port: inner.tcp_port,
         udp_port: inner.udp_port,
-        download_dir: inner.download_dir.display().to_string(),
+        download_dir: if cfg!(target_os = "android") {
+            "Download/ArusinDrop".to_string()
+        } else {
+            inner.download_dir.display().to_string()
+        },
         os: std::env::consts::OS,
     }
 }
@@ -237,6 +248,66 @@ fn send_file(
     ))
 }
 
+/// Mulai terima file dari picker perangkat (terutama HP: file dari
+/// galeri/file manager nggak punya path yang bisa dibaca Rust).
+#[tauri::command]
+fn pick_begin(state: State<AppState>, name: String, size: u64) -> Result<String, String> {
+    if size > arusin_core::MAX_FILE_SIZE {
+        return Err("file kegedean, batas 50 GiB".into());
+    }
+    let clean = sanitize_file_name(&name).ok_or("nama file ngawur")?;
+    let dir = state
+        .inner
+        .download_dir
+        .parent()
+        .map(|p| p.join("upload-singgah"))
+        .unwrap_or_else(|| PathBuf::from("upload-singgah"));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = unique_path(&dir, &clean);
+    std::fs::File::create(&path).map_err(|e| e.to_string())?;
+    let id = new_device_id();
+    state
+        .inner
+        .uploads
+        .lock()
+        .unwrap()
+        .insert(id.clone(), (path, size, 0));
+    Ok(id)
+}
+
+#[tauri::command]
+fn pick_chunk(state: State<AppState>, id: String, data: String) -> Result<u64, String> {
+    let bytes = BASE64.decode(data.as_bytes()).map_err(|e| e.to_string())?;
+    let mut uploads = state.inner.uploads.lock().unwrap();
+    let (path, expected, written) = uploads.get_mut(&id).ok_or("sesi pilih file kedaluwarsa")?;
+    if *written + bytes.len() as u64 > *expected {
+        return Err("data melebihi ukuran file yang dijanjikan".into());
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&*path)
+        .map_err(|e| e.to_string())?;
+    file.write_all(&bytes).map_err(|e| e.to_string())?;
+    *written += bytes.len() as u64;
+    Ok(*written)
+}
+
+#[tauri::command]
+fn pick_finish(state: State<AppState>, id: String) -> Result<String, String> {
+    let (path, expected, written) = state
+        .inner
+        .uploads
+        .lock()
+        .unwrap()
+        .remove(&id)
+        .ok_or("sesi pilih file kedaluwarsa")?;
+    if written != expected {
+        let _ = std::fs::remove_file(&path);
+        return Err(format!("file belum utuh ({written}/{expected} byte)"));
+    }
+    Ok(path.display().to_string())
+}
+
 #[tauri::command]
 fn respond_offer(state: State<AppState>, offer_id: String, accept: bool) -> Result<(), String> {
     let sender = state
@@ -253,6 +324,9 @@ fn respond_offer(state: State<AppState>, offer_id: String, accept: bool) -> Resu
 
 #[tauri::command]
 fn open_download_dir(state: State<AppState>) -> Result<(), String> {
+    if cfg!(target_os = "android") {
+        return Err("di HP buka aplikasi Files, masuk folder Download, lalu ArusinDrop".into());
+    }
     let dir = &state.inner.download_dir;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let mut cmd = if cfg!(windows) {
@@ -281,6 +355,19 @@ async fn scan_bluetooth() -> Result<Vec<BluetoothDevice>, String> {
 }
 
 fn scan_bluetooth_blocking() -> Result<Vec<BluetoothDevice>, String> {
+    if cfg!(target_os = "android") {
+        // MainActivity nulis daftar perangkat yang pernah dipasangkan
+        // ke filesDir/bluetooth.json (butuh izin BLUETOOTH_CONNECT di
+        // Android 12+; kalau ditolak daftarnya kosong + alasannya).
+        // Ini BUKAN scan udara dan bukan kirim file, sama jujurnya
+        // kayak Windows.
+        let path = "/data/data/id.epep32.arusindrop/files/bluetooth.json";
+        let text = std::fs::read_to_string(path).map_err(|_| {
+            "daftar bluetooth HP belum siap. Izinkan izin bluetooth pas aplikasi minta, lalu buka lagi Arusin Drop."
+                .to_string()
+        })?;
+        return serde_json::from_str(&text).map_err(|e| e.to_string());
+    }
     if cfg!(windows) {
         let out = std::process::Command::new("powershell")
             .args([
@@ -322,7 +409,7 @@ fn scan_bluetooth_blocking() -> Result<Vec<BluetoothDevice>, String> {
             &out.stdout,
         )))
     } else {
-        Err("scan bluetooth di OS ini belum didukung di v0.1 (Linux & Windows saja)".into())
+        Err("scan bluetooth di OS ini belum didukung di v0.1 (Linux, Windows, Android saja)".into())
     }
 }
 
@@ -465,7 +552,16 @@ fn start_transfer_server(app: AppHandle, inner: Arc<Inner>, listener: TcpListene
                             DoneView {
                                 direction: "terima",
                                 file_name: current_name.lock().unwrap().clone(),
-                                detail: format!("tersimpan di {}", path.display()),
+                                detail: if cfg!(target_os = "android") {
+                                    format!(
+                                        "tersimpan di Download/ArusinDrop/{}",
+                                        path.file_name()
+                                            .map(|n| n.to_string_lossy().into_owned())
+                                            .unwrap_or_default()
+                                    )
+                                } else {
+                                    format!("tersimpan di {}", path.display())
+                                },
                             },
                         );
                     }
@@ -491,6 +587,7 @@ fn start_transfer_server(app: AppHandle, inner: Arc<Inner>, listener: TcpListene
     });
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let udp_port = env_port("ARUSIN_DROP_UDP_PORT", DISCOVERY_PORT);
     let wanted_tcp = env_port("ARUSIN_DROP_TCP_PORT", TRANSFER_PORT);
@@ -512,6 +609,7 @@ pub fn run() {
         name: Mutex::new(default_device_name()),
         peers: Mutex::new(HashMap::new()),
         pending: Mutex::new(HashMap::new()),
+        uploads: Mutex::new(HashMap::new()),
         tcp_port,
         udp_port,
         download_dir: default_download_dir(),
@@ -526,6 +624,9 @@ pub fn run() {
             set_name,
             get_peers,
             send_file,
+            pick_begin,
+            pick_chunk,
+            pick_finish,
             respond_offer,
             open_download_dir,
             scan_bluetooth

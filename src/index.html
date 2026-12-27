@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Arusin Drop</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -34,8 +34,10 @@
       <h2>1. pilih file</h2>
       <div id="drop-zone">
         <p class="drop-title">seret file ke sini</p>
-        <p class="muted small">atau tempel path file-nya di bawah ini</p>
+        <p class="muted small">di HP, ketuk tombol pilih file di bawah. di PC juga bisa tempel path file-nya.</p>
         <p id="chosen-file" class="chosen">belum ada file dipilih</p>
+        <button id="pick-file" class="btn" type="button">pilih file dari perangkat</button>
+        <input id="file-picker" type="file" hidden />
       </div>
       <div class="row">
         <input id="file-path" type="text" placeholder="path file, contoh: C:\Users\kamu\Downloads\foto.jpg" />
@@ -54,7 +56,7 @@
           <input id="manual-port" type="number" value="47832" min="1" max="65535" class="port" />
           <button id="send-manual" class="btn">kirim</button>
         </div>
-        <p class="muted small">IP perangkat tujuan kelihatan di aplikasi Arusin Drop dia, di pojok kanan atas.</p>
+        <p class="muted small">IP perangkat tujuan kelihatan di aplikasi Arusin Drop dia, di bagian nama perangkat.</p>
       </details>
     </section>
 
@@ -78,8 +80,8 @@
       <p class="muted small">
         jujur-jujuran: di v0.1 bluetooth cuma buat <strong>menemukan</strong> perangkat sekitar,
         bukan buat kirim file. kirim file tetap lewat wifi/LAN di atas, dan Arusin Drop belum
-        mengiklankan diri lewat BLE. di windows daftarnya adalah perangkat bluetooth yang dikenal
-        windows (pernah dipasangkan), bukan hasil scan udara langsung.
+        mengiklankan diri lewat BLE. di windows dan HP android daftarnya adalah perangkat bluetooth
+        yang pernah dipasangkan, bukan hasil scan udara langsung.
       </p>
       <div class="row">
         <button id="scan-bt" class="btn ghost">scan bluetooth</button>
@@ -90,6 +92,7 @@
   </main>
 
   <footer>
+    <p class="muted small" id="version-line">Arusin Drop v0.1.0</p>
     <p class="muted small">file masuk nggak pernah ditulis sebelum kamu klik terima. nama file dibersihkan otomatis, ukuran di atas 50 GiB ditolak.</p>
   </footer>
 

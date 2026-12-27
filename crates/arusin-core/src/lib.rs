@@ -169,16 +169,28 @@ pub fn default_device_name() -> String {
     }
     if let Ok(host) = std::fs::read_to_string("/etc/hostname") {
         let host = host.trim();
-        if !host.is_empty() {
+        if !host.is_empty() && host != "localhost" {
             return host.chars().take(48).collect();
         }
+    }
+    if cfg!(target_os = "android") {
+        return "HP Arusin".into();
     }
     "perangkat-arusin".into()
 }
 
 /// Folder unduhan bawaan: `~/Downloads/ArusinDrop`
 /// (Windows: `%USERPROFILE%\Downloads\ArusinDrop`).
+/// Android: folder eksternal khusus aplikasi (tanpa izin storage);
+/// MainActivity mempublikasikan file selesai ke `Download/ArusinDrop`
+/// publik lewat MediaStore, jadi yang dilihat user tetap folder
+/// Download biasa. Folder ini cuma tempat singgah (staging).
 pub fn default_download_dir() -> PathBuf {
+    if cfg!(target_os = "android") {
+        return PathBuf::from(
+            "/storage/emulated/0/Android/data/id.epep32.arusindrop/files/Download/ArusinDrop",
+        );
+    }
     let home = std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from)

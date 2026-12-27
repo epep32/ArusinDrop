@@ -142,3 +142,22 @@ summary { cursor: pointer; color: var(--teal); font-size: 14px; }
 .activity-detail { color: var(--muted); font-size: 13px; margin-top: 4px; word-break: break-all; }
 
 footer { padding: 0 22px 20px; }
+
+/* HP: satu kolom, target ketuk gede, aman dari notch/gesture bar. */
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#pick-file { margin-top: 10px; }
+@media (max-width: 760px) {
+  header { padding: 14px 14px 4px; }
+  main { padding: 10px 14px; gap: 10px; }
+  footer { padding: 0 14px 16px; }
+  .me { min-width: 0; width: 100%; }
+  .head-text { flex-basis: 200px; }
+  .btn { min-height: 44px; padding: 11px 16px; }
+  input[type="text"], input[type="number"] { font-size: 16px; min-height: 44px; }
+  .list li { flex-wrap: wrap; }
+  .list li .btn { width: 100%; }
+  .row.manual { flex-direction: column; align-items: stretch; }
+  .row.manual input.port { flex: 1 !important; }
+  #drop-zone { padding: 18px 10px; }
+  .offer .row .btn { flex: 1; }
+}

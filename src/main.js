@@ -39,6 +39,7 @@ async function loadInfo() {
       "IP " + (info.ip || "nggak ketemu") + " · port terima " + info.tcp_port +
       " · discovery UDP " + info.udp_port;
     $("download-dir").textContent = info.download_dir;
+    $("version-line").textContent = "Arusin Drop v0.1.0 · " + info.os;
   } catch (e) {
     $("my-info").textContent = "gagal baca info perangkat: " + e;
   }
@@ -62,6 +63,41 @@ function flash(btn, text) {
 
 // ------------------------------------------------------------- pilih file
 $("file-path").addEventListener("input", (e) => setChosen(e.target.value));
+
+// Picker perangkat (jalur utama di HP): file dibaca potong-potong,
+// dikirim base64 ke Rust, ditulis ke folder singgah, lalu path
+// singgahnya yang dipakai buat kirim TCP. File gede = nyalin dulu,
+// jadi butuh ruang kosong kira-kira sebesar file-nya.
+$("pick-file").addEventListener("click", () => $("file-picker").click());
+$("file-picker").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const btn = $("pick-file");
+  btn.disabled = true;
+  try {
+    const id = await invoke("pick_begin", { name: file.name, size: file.size });
+    const CHUNK = 512 * 1024;
+    for (let off = 0; off < file.size; off += CHUNK) {
+      const buf = new Uint8Array(await file.slice(off, off + CHUNK).arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < buf.length; i += 32768) {
+        bin += String.fromCharCode.apply(null, buf.subarray(i, i + 32768));
+      }
+      await invoke("pick_chunk", { id, data: btoa(bin) });
+      $("chosen-file").textContent =
+        "nyalin " + file.name + " ... " + Math.floor(((off + buf.length) / file.size) * 100) + "%";
+    }
+    const path = await invoke("pick_finish", { id });
+    setChosen(path);
+    $("chosen-file").textContent =
+      "dipilih: " + file.name + " (" + fmtBytes(file.size) + "), siap kirim";
+  } catch (err) {
+    $("chosen-file").textContent = "gagal pilih file: " + err;
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 // Drag-drop dari OS lewat event Tauri (path aslinya ikut, bukan cuma nama).
 listen("tauri://drag-enter", () => $("drop-zone").classList.add("dragging"));
@@ -113,7 +149,7 @@ async function refreshPeers() {
 
 async function sendTo(target) {
   if (!chosenPath) {
-    alert("pilih file dulu (seret ke kotak, atau tempel path-nya)");
+    alert("pilih file dulu (ketuk pilih file, seret ke kotak, atau tempel path-nya)");
     return;
   }
   try {
