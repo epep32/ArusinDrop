@@ -1,0 +1,159 @@
+name: build arusin drop (windows + linux + android)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arusin-drop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-nsis:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: bikin ikon
+        run: python scripts/make_icon.py
+      - name: pasang tauri cli
+        run: npm install
+      - name: tes inti protokol
+        run: cargo test --manifest-path crates/arusin-core/Cargo.toml
+      - name: build installer nsis
+        run: npm run tauri build -- --bundles nsis
+      - name: siapkan artifact
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          Copy-Item $setup.FullName ArusinDrop-Setup.exe
+          Get-Item ArusinDrop-Setup.exe | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arusin-drop-windows
+          path: ArusinDrop-Setup.exe
+
+  linux-deb-appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: pasang dependensi sistem tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
+            librsvg2-dev libayatana-appindicator3-dev libxdo-dev \
+            libssl-dev patchelf file
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: bikin ikon
+        run: python3 scripts/make_icon.py
+      - name: pasang tauri cli
+        run: npm install
+      - name: tes inti protokol
+        run: cargo test --manifest-path crates/arusin-core/Cargo.toml
+      - name: build deb + appimage
+        run: npm run tauri build -- --bundles deb,appimage
+      - name: siapkan artifact
+        run: |
+          cp src-tauri/target/release/bundle/deb/*.deb ArusinDrop.deb
+          cp src-tauri/target/release/bundle/appimage/*.AppImage ArusinDrop.AppImage
+          ls -lh ArusinDrop.deb ArusinDrop.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arusin-drop-linux
+          path: |
+            ArusinDrop.deb
+            ArusinDrop.AppImage
+
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - name: siapkan android sdk + ndk dari runner
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$NDK_HOME" >> "$GITHUB_ENV"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" "platforms;android-36" \
+            "build-tools;35.0.0" "ndk;27.2.12479018"
+      - name: bikin ikon + pasang tauri cli
+        run: |
+          python3 scripts/make_icon.py
+          npm install
+      - name: tes inti protokol
+        run: cargo test --manifest-path crates/arusin-core/Cargo.toml
+      - name: init proyek android + tambal izin/mainactivity
+        run: |
+          npx tauri android init
+          python3 scripts/patch_android.py
+      - name: build apk universal (semua arsitektur, hp jadul bisa)
+        run: npx tauri android build --apk
+      - name: zipalign + tanda tangan debug + verifikasi
+        run: |
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release-unsigned.apk' | head -1)
+          test -n "$UNSIGNED"
+          "$BT/zipalign" -p -f 4 "$UNSIGNED" aligned.apk
+          keytool -genkeypair -keystore debug.keystore -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Arusin Drop Debug,O=epep32,C=ID"
+          "$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android \
+            --out ArusinDrop.apk aligned.apk
+          "$BT/apksigner" verify --verbose ArusinDrop.apk
+          ls -lh ArusinDrop.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arusin-drop-android
+          path: ArusinDrop.apk
+
+  release:
+    needs: [windows-nsis, linux-deb-appimage, android-apk]
+    if: ${{ always() && (needs.windows-nsis.result == 'success' || needs.linux-deb-appimage.result == 'success' || needs.android-apk.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: terbitkan rilis
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0-${{ github.run_number }}
+          name: Arusin Drop v0.1.0 build ${{ github.run_number }}
+          body: |
+            Arusin Drop: kirim file antar perangkat di WiFi/LAN yang sama.
+
+            - Windows: unduh `ArusinDrop-Setup.exe`, instal, buka. Izinkan jaringan privat kalau Windows nanya firewall.
+            - Linux/ArusinOS: `ArusinDrop.deb` buat instal permanen, atau `ArusinDrop.AppImage` (chmod +x lalu jalanin).
+            - HP Android: `ArusinDrop.apk` universal semua arsitektur (HP jadul bisa, Android 7+), ditandatangani kunci debug buat instal langsung, bukan Play Store. Izinkan instal dari sumber ini kalau HP nanya.
+            - Buka di dua perangkat di jaringan yang sama, seret file, klik kirim, penerima klik terima. File masuk ke folder Downloads/ArusinDrop.
+            - Bluetooth v0.1 cuma buat menemukan perangkat sekitar, kirim file tetap lewat WiFi. Detail jujurnya ada di README.
+            - Catatan: rilis terbit walau satu platform gagal build; cek daftar aset di bawah, yang nggak ada berarti platform itu gagal di build ini.
+          prerelease: false
+          make_latest: true
+          files: |
+            artifacts/arusin-drop-windows/ArusinDrop-Setup.exe
+            artifacts/arusin-drop-linux/ArusinDrop.deb
+            artifacts/arusin-drop-linux/ArusinDrop.AppImage
+            artifacts/arusin-drop-android/ArusinDrop.apk
